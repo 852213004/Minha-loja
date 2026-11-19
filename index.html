@@ -48,7 +48,10 @@ button.p{width:100%;padding:14px;margin-top:10px}
 .bg div{height:100%;border-radius:6px}
 .tip{background:var(--card);border-left:4px solid var(--or);border-radius:12px;padding:12px 14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(28,35,64,.1);font-size:.92rem}
 .mb{position:fixed;inset:0;background:rgba(10,14,40,.55);display:grid;place-items:center;padding:16px;z-index:9}
-.md{background:var(--card);border-radius:14px;padding:18px;width:100%;max-width:360px}
+.md{background:var(--card);border-radius:14px;padding:18px;width:100%;max-width:380px;max-height:92vh;overflow:auto}
+.md img{width:100%;border-radius:8px;border:1px solid var(--line);margin-bottom:10px}
+.btn{display:block;text-align:center;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit;font:inherit;margin:4px 0;resize:vertical}
 .md p{margin:0 0 10px}
 .md .two{margin-top:8px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -63,7 +66,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 </style>
 </head>
 <body>
-<h1><span class="logo">ML</span><div>Minha Loja<small>Vendas e stock</small></div></h1>
+<h1><span class="logo">ML</span><div><span id="hn">Minha Loja</span><small>Vendas e stock</small></div></h1>
 <main id="app"></main>
 <nav>
 <button data-t="vender" onclick="tab=this.dataset.t;render()">🛒<br>Vender</button>
@@ -75,9 +78,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <script>
 const K='minhaloja.v1';
 let D;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
-D=D||{products:[],sales:[],pays:[]};D.exps=D.exps||[];
-let cart=[],tab='vender',q='',pv='Dinheiro',cv='',per='hoje',ds=[];
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('Não foi possível guardar os dados neste navegador.')}};
+D=D||{products:[],sales:[],pays:[]};D.exps=D.exps||[];D.phones=D.phones||{};D.shop=Object.assign({name:'',phone:'',addr:'',nuit:'',msg:'Obrigado pela preferência!',logo:''},D.shop||{});
+let cart=[],tab='vender',q='',pv='Dinheiro',cv='',rv='',per='hoje',ds=[];
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D));localStorage.setItem('minhaloja.pend','1')}catch(e){alert('Não foi possível guardar os dados neste navegador.')}agendar()};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mt=n=>(Math.round(n*100)/100).toLocaleString('pt-PT')+' MT';
@@ -98,6 +101,8 @@ window.alert=m=>say(m);
 
 function render(){
   $('#app').innerHTML={vender,produtos,fiado,despesas,relatorio}[tab]();
+  $('#hn').textContent=D.shop.name||'Minha Loja';
+  document.querySelector('.logo').innerHTML=D.shop.logo?`<img src="${D.shop.logo}" alt="" style="width:100%;height:100%;border-radius:10px;object-fit:cover">`:'ML';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
 }
 
@@ -108,14 +113,15 @@ const lst=()=>{
 };
 function vender(){
   const total=cart.reduce((s,i)=>s+i.qty*i.price,0);
-  return `<input placeholder="Procurar produto" value="${esc(q)}" oninput="q=this.value;$('#lst').innerHTML=lst()">
+  return `${D.shop.name?'':tipNome}<input placeholder="Procurar produto" value="${esc(q)}" oninput="q=this.value;$('#lst').innerHTML=lst()">
   <div class="grid" id="lst">${lst()}</div>
   <h2>Venda actual</h2>
   ${cart.map(i=>`<div class="row"><div>${esc(i.name)}<div class="mut">${mt(i.price)} cada</div></div><div class="qty"><button onclick="chg('${i.id}',-1)">−</button>${i.qty}<button onclick="chg('${i.id}',1)">+</button></div></div>`).join('')||'<p class="mut">Toque num produto para o juntar à venda.</p>'}
   <div class="tot">Total: ${mt(total)}</div>
-  <select onchange="pv=this.value">${['Dinheiro','M-Pesa','e-Mola','Fiado'].map(x=>`<option ${x===pv?'selected':''}>${x}</option>`).join('')}</select>
+  <select onchange="pv=this.value;render()">${['Dinheiro','M-Pesa','e-Mola','Fiado'].map(x=>`<option ${x===pv?'selected':''}>${x}</option>`).join('')}</select>
   <input placeholder="Nome do cliente (obrigatório no fiado)" value="${esc(cv)}" oninput="cv=this.value">
-  <button class="p" onclick="fechar()">Fechar venda</button>`;
+  ${pv==='Dinheiro'?`<input type="number" inputmode="decimal" placeholder="Valor recebido (opcional, para o troco)" value="${esc(rv)}" oninput="rv=this.value">`:''}
+  <button class="p" onclick="fechar()">Fechar venda</button>${D.sales.length?'<button style="width:100%;margin-top:8px" onclick="recibo()">Recibo da última venda</button>':''}`;
 }
 function add(id){
   const p=D.products.find(x=>x.id===id);let c=cart.find(x=>x.id===id);
@@ -132,11 +138,106 @@ function fechar(){
   if(!cart.length)return alert('Junte pelo menos um produto.');
   const cl=cv.trim();
   if(pv==='Fiado'&&!cl)return alert('Escreva o nome do cliente para registar o fiado.');
-  const total=cart.reduce((s,i)=>s+i.qty*i.price,0);
-  D.sales.push({id:uid(),date:new Date().toISOString(),items:cart,total,pay:pv,client:cl});
+  const total=cart.reduce((s,i)=>s+i.qty*i.price,0),recv=pv==='Dinheiro'&&+rv>0?+rv:0;
+  if(recv&&recv<total)return alert('O valor recebido é menor que o total da venda.');
+  D.sales.push({id:uid(),n:D.sales.length+1,date:new Date().toISOString(),items:cart,total,pay:pv,client:cl,recv});
   cart.forEach(i=>{D.products.find(p=>p.id===i.id).qty-=i.qty});
-  save();cart=[];cv='';alert('Venda registada: '+mt(total));render();
+  save();cart=[];cv='';rv='';render();recDlg(D.sales[D.sales.length-1]);
 }
+const tipNome=`<div class="tip">Dê um nome à sua loja para aparecer no recibo. <button onclick="tab='relatorio';render()">Escrever nome</button></div>`;
+const nRec=s=>String(s.n||D.sales.indexOf(s)+1).padStart(4,'0');
+function textoRecibo(s){
+  const L=D.shop,d=new Date(s.date);
+  const tr=s.recv>0?['Recebido: '+mt(s.recv),'Troco: '+mt(s.recv-s.total)]:[];
+  return [`*${L.name||'Minha Loja'}*`,L.addr,L.phone?'Contacto: '+L.phone:'',L.nuit?'NUIT: '+L.nuit:'',`*RECIBO Nº ${nRec(s)}*`,d.toLocaleDateString('pt-PT')+' '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}),s.client?'Cliente: '+s.client:'','------------------',...s.items.map(i=>`${i.qty} x ${i.name}\n    ${mt(i.price)} = ${mt(i.qty*i.price)}`),'------------------',`*TOTAL: ${mt(s.total)}*`,'Pagamento: '+s.pay,...tr,L.msg].filter(Boolean).join('\n');
+}
+const wrapT=(c,t,w,max)=>{const L=[];let l='';for(const p of String(t).split(' ')){const u=l?l+' '+p:p;if(c.measureText(u).width>w&&l){L.push(l);l=p}else l=u}if(l)L.push(l);if(L.length>max){L.length=max;L[max-1]=L[max-1].slice(0,-2)+'…'}return L};
+async function reciboBlob(s){
+  const L=D.shop,W=640,P=32,S=2,d=new Date(s.date),ink='#1c2340',mu='#6b7394';
+  const c0=document.createElement('canvas'),x=c0.getContext('2d');
+  c0.width=W*S;c0.height=2600*S;x.scale(S,S);
+  const F=(w,z)=>{x.font=`${w} ${z}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`};
+  const T=(t,px,py,col,al)=>{x.fillStyle=col;x.textAlign=al||'left';x.fillText(t,px,py)};
+  x.fillStyle='#fff';x.fillRect(0,0,W,2600);
+  const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#1c2a8a');g.addColorStop(.6,'#2f5bea');g.addColorStop(1,'#7c4dff');
+  x.fillStyle=g;x.fillRect(0,0,W,160);
+  let img=null;
+  if(L.logo){img=new Image();await new Promise(r=>{img.onload=r;img.onerror=()=>{img=null;r()};img.src=L.logo})}
+  x.save();x.beginPath();x.arc(P+42,80,42,0,7);x.clip();
+  if(img)x.drawImage(img,P,38,84,84);else{x.fillStyle='rgba(255,255,255,.25)';x.fillRect(P,38,84,84)}
+  x.restore();
+  if(!img){F(800,30);T((L.name||'ML').trim().slice(0,2).toUpperCase(),P+42,92,'#fff','center')}
+  const tx=P+104,nm=L.name||'Minha Loja';
+  let z=28;F(800,z);while(x.measureText(nm).width>W-tx-P&&z>16){z--;F(800,z)}
+  T(nm,tx,70,'#fff');
+  F(400,18);
+  [L.addr,[L.phone,L.nuit?'NUIT '+L.nuit:''].filter(Boolean).join('  ·  ')].filter(Boolean).forEach((t,k)=>T(t.slice(0,46),tx,98+k*24,'rgba(255,255,255,.92)'));
+  let y=204;
+  F(800,24);T('Recibo',P,y,ink);T('Nº '+nRec(s),W-P,y,'#2f5bea','right');
+  y+=30;F(400,18);T(d.toLocaleDateString('pt-PT')+'  '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}),P,y,mu);
+  if(s.client){y+=26;T('Cliente: '+s.client,P,y,mu)}
+  y+=26;
+  x.fillStyle='#eef1f8';x.fillRect(P,y,W-2*P,38);
+  F(700,16);T('Qtd',P+12,y+25,mu);T('Produto',P+70,y+25,mu);T('Preço',W-P-140,y+25,mu,'right');T('Subtotal',W-P-12,y+25,mu,'right');
+  y+=38;
+  s.items.forEach((i,k)=>{
+    F(500,19);
+    const ls=wrapT(x,i.name,W-2*P-70-250,2),h=ls.length*24+20;
+    if(k%2){x.fillStyle='#f7f8fc';x.fillRect(P,y,W-2*P,h)}
+    F(500,19);T(String(i.qty),P+12,y+27,ink);
+    ls.forEach((t,j)=>T(t,P+70,y+27+j*24,ink));
+    T(mt(i.price),W-P-140,y+27,mu,'right');
+    F(700,19);T(mt(i.qty*i.price),W-P-12,y+27,ink,'right');
+    y+=h;
+  });
+  x.fillStyle='#dfe3f0';x.fillRect(P,y,W-2*P,2);y+=24;
+  const g2=x.createLinearGradient(P,0,W-P,0);g2.addColorStop(0,'#12a26a');g2.addColorStop(1,'#0b7d63');
+  x.fillStyle=g2;x.beginPath();x.roundRect(P,y,W-2*P,74,14);x.fill();
+  F(600,22);T('Total',P+22,y+45,'#fff');F(800,34);T(mt(s.total),W-P-22,y+49,'#fff','right');
+  y+=104;
+  const row=(a,b,bold)=>{F(400,19);T(a,P,y,mu);F(bold?800:600,19);T(b,W-P,y,ink,'right');y+=30};
+  row('Pagamento',s.pay);
+  if(s.recv>0){row('Valor recebido',mt(s.recv));row('Troco',mt(s.recv-s.total),1)}
+  y+=6;x.fillStyle='#dfe3f0';x.fillRect(P,y,W-2*P,2);y+=42;
+  if(L.msg){F(700,22);wrapT(x,L.msg,W-2*P,3).forEach(t=>{T(t,W/2,y,ink,'center');y+=30})}
+  F(400,15);T('Recibo emitido pela app Minha Loja. Não substitui factura fiscal.',W/2,y+8,'#9aa3c7','center');y+=36;
+  const out=document.createElement('canvas');out.width=W*S;out.height=y*S;out.getContext('2d').drawImage(c0,0,0);
+  return new Promise(r=>out.toBlob(r,'image/png'));
+}
+function recibo(){const s=D.sales[D.sales.length-1];if(s)recDlg(s)}
+function recId(id){const s=D.sales.find(x=>x.id===id);if(s)recDlg(s)}
+async function recDlg(s){
+  let url='',file=null;
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Venda registada: ${mt(s.total)}</b></p><div id="rp" class="mut">A preparar o recibo…</div><button class="p" id="rs" disabled>Partilhar recibo</button><div class="two" style="margin-top:8px"><button id="rt">Enviar em texto</button><button id="rx">Fechar</button></div></div>`;
+  document.body.appendChild(m);
+  const close=()=>{m.remove();if(url)URL.revokeObjectURL(url)};
+  m.querySelector('#rx').onclick=close;
+  m.querySelector('#rt').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(textoRecibo(s)),'_blank');
+  try{
+    const b=await reciboBlob(s);url=URL.createObjectURL(b);file=new File([b],'recibo-'+nRec(s)+'.png',{type:'image/png'});
+    m.querySelector('#rp').innerHTML=`<img alt="Recibo" src="${url}">`;
+    const bt=m.querySelector('#rs');bt.disabled=false;
+    bt.onclick=async()=>{
+      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}}
+      else{const a=document.createElement('a');a.href=url;a.download=file.name;a.click()}
+    };
+  }catch(e){m.querySelector('#rp').textContent='Não foi possível criar a imagem. Use Enviar em texto.'}
+}
+function lerLoja(){D.shop={...D.shop,name:$('#sn').value.trim(),addr:$('#sa').value.trim(),phone:$('#sp').value.trim(),nuit:$('#sx').value.trim(),msg:$('#sm').value.trim()}}
+function guardaLoja(){lerLoja();save();render();say('Dados da loja guardados.')}
+function logoSel(el){
+  const f=el.files[0];if(!f)return;lerLoja();
+  const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d'),m=Math.min(im.width,im.height);
+    g.fillStyle='#fff';g.fillRect(0,0,160,160);g.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,160,160);
+    URL.revokeObjectURL(u);D.shop.logo=c.toDataURL('image/jpeg',.85);save();render();say('Logótipo guardado.');
+  };
+  im.onerror=()=>{URL.revokeObjectURL(u);say('Não foi possível ler essa imagem. Tente outra (JPG ou PNG).')};
+  im.src=u;
+}
+function tiraLogo(){lerLoja();D.shop.logo='';save();render()}
 
 /* PRODUTOS */
 function produtos(){
@@ -172,12 +273,110 @@ function debts(){
 }
 function fiado(){
   ds=debts();const t=ds.reduce((s,e)=>s+e[1],0);
-  return `<div class="tot or">Em aberto: ${mt(t)}</div>`+(ds.map((e,i)=>`<div class="row"><div><b>${esc(e[0])}</b><div class="low">${mt(e[1])}</div></div><button onclick="rec(${i})">Receber</button></div>`).join('')||'<p class="mut">Ninguém está a dever. As vendas a fiado aparecem aqui.</p>');
+  return `<div class="tot or">Em aberto: ${mt(t)}</div>`+(ds.map((e,i)=>`<div class="row"><div><b>${esc(e[0])}</b><div class="low">${mt(e[1])}</div></div><div class="qty"><button onclick="cobrar(${i})">Cobrar</button><button onclick="rec(${i})">Receber</button></div></div>`).join('')||'<p class="mut">Ninguém está a dever. As vendas a fiado aparecem aqui.</p>');
 }
 function rec(i){
   const e=ds[i];
   ask('Quanto pagou '+e[0]+'? (deve '+mt(e[1])+')',n=>{D.pays.push({id:uid(),client:e[0],amount:Math.min(n,e[1]),date:new Date().toISOString()});save();render()});
 }
+
+/* NUVEM */
+const SB='https://urihyodoueorbkpyjqzw.supabase.co',KEY='sb_publishable_GCp0BBQ_7B2bqoYfsWXf-w_IsKhOSNi';
+let SS=null,bt=null;const sy={busy:false};
+try{SS=JSON.parse(localStorage.getItem('minhaloja.sess'))}catch(e){}
+const saveSS=()=>{try{SS?localStorage.setItem('minhaloja.sess',JSON.stringify(SS)):localStorage.removeItem('minhaloja.sess')}catch(e){}};
+const pend=()=>{try{return localStorage.getItem('minhaloja.pend')}catch(e){return null}};
+const errPT=m=>{m=String(m);
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return 'Sem internet ou sem ligação ao servidor.';
+  if(/Invalid login/i.test(m))return 'Email ou senha incorrectos.';
+  if(/already registered|already exists/i.test(m))return 'Este email já tem conta. Toque em Entrar.';
+  if(/at least 6/i.test(m))return 'A senha deve ter pelo menos 6 caracteres.';
+  if(/not confirmed/i.test(m))return 'Confirme o email antes de entrar (veja a caixa de entrada e o spam).';
+  if(/rate limit/i.test(m))return 'Muitas tentativas. Espere um pouco e tente outra vez.';
+  if(/Invalid API key|apikey/i.test(m))return 'Chave do projecto inválida.';
+  return m};
+async function sbFetch(path,opt={},auth=true){
+  const h={apikey:KEY,'Content-Type':'application/json',...(opt.headers||{})};
+  if(auth&&SS){await tokenOk();h.Authorization='Bearer '+SS.access}
+  const r=await fetch(SB+path,{...opt,headers:h});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.msg||j.message||j.error_description||j.error))||('Erro '+r.status));
+  return j;
+}
+function guardaSessao(j,email){SS={email,uid:j.user.id,access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,last:(SS&&SS.last)||''};saveSS()}
+async function tokenOk(){
+  if(SS&&Date.now()>SS.exp-60000){
+    const j=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:SS.refresh})},false);
+    guardaSessao(j,SS.email);
+  }
+}
+const nuvemMsg=m=>{const e=$('#nm');if(e)e.textContent=m};
+function statusNuvem(){
+  if(!SS)return '';
+  if(sy.busy)return 'A guardar na nuvem…';
+  const l=SS.last?'Último backup: '+new Date(SS.last).toLocaleString('pt-PT'):'Ainda sem backup.';
+  return (pend()?'Alterações por enviar. ':'Tudo guardado na nuvem. ')+l;
+}
+function atualizaStatus(){const e=$('#ns');if(e)e.textContent=statusNuvem()}
+function norm(x){x=x||{};x.products=x.products||[];x.sales=x.sales||[];x.pays=x.pays||[];x.exps=x.exps||[];x.phones=x.phones||{};x.shop=Object.assign({name:'',phone:'',addr:'',nuit:'',msg:'Obrigado pela preferência!',logo:''},x.shop||{});return x}
+const vazio=()=>!D.products.length&&!D.sales.length&&!D.exps.length;
+async function nuvemGet(){const r=await sbFetch('/rest/v1/backups?select=data,updated_at&user_id=eq.'+SS.uid);return r&&r[0]||null}
+function aplicaNuvem(c){
+  D=norm(c.data);cart=[];
+  try{localStorage.setItem(K,JSON.stringify(D));localStorage.removeItem('minhaloja.pend')}catch(e){}
+  SS.last=c.updated_at;saveSS();render();
+}
+async function backupAgora(mudo){
+  if(!SS||sy.busy)return;
+  sy.busy=true;atualizaStatus();
+  try{
+    const now=new Date().toISOString();
+    await sbFetch('/rest/v1/backups?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:SS.uid,data:D,updated_at:now})});
+    SS.last=now;saveSS();try{localStorage.removeItem('minhaloja.pend')}catch(e){}
+    if(!mudo)say('Backup feito com sucesso.');
+  }catch(e){if(!mudo)say(errPT(e.message))}
+  finally{sy.busy=false;atualizaStatus()}
+}
+function agendar(){
+  if(!SS)return;
+  clearTimeout(bt);bt=setTimeout(()=>{if(navigator.onLine)backupAgora(true)},4000);atualizaStatus();
+}
+addEventListener('online',()=>{if(SS&&pend())backupAgora(true)});
+function confl(c){
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Já existe um backup na nuvem</b></p><p class="mut">Último backup: ${esc(new Date(c.updated_at).toLocaleString('pt-PT'))}. Este aparelho também tem dados. Qual quer manter?</p><button class="p" id="k1">Usar os dados da nuvem</button><button style="width:100%;margin-top:8px" id="k2">Manter este aparelho (substitui a nuvem)</button></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#k1').onclick=()=>{m.remove();aplicaNuvem(c);say('Dados da nuvem carregados.')};
+  m.querySelector('#k2').onclick=async()=>{m.remove();await backupAgora(true);render()};
+}
+async function reconciliar(){
+  const c=await nuvemGet();
+  if(!c){await backupAgora(true);return render()}
+  if(vazio()){aplicaNuvem(c);return say('Dados recuperados da nuvem.')}
+  render();confl(c);
+}
+async function contaAuth(modo){
+  const em=$('#ce').value.trim(),pw=$('#cw').value;
+  if(!/^\S+@\S+\.\S+$/.test(em)||pw.length<6)return say('Escreva um email válido e uma senha com pelo menos 6 caracteres.');
+  nuvemMsg('A ligar…');
+  try{
+    let j;
+    if(modo==='novo'){
+      j=await sbFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})},false);
+      if(!j.access_token){nuvemMsg('');return say('Conta criada. Confirme o email (veja a caixa de entrada e o spam) e depois toque em Entrar.')}
+    }else j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:em,password:pw})},false);
+    guardaSessao(j,em);nuvemMsg('');
+    await reconciliar();
+  }catch(e){nuvemMsg('');say(errPT(e.message))}
+}
+async function restaurarNuvem(){
+  try{
+    const c=await nuvemGet();
+    if(!c)return say('Ainda não há backup na nuvem.');
+    yes('Substituir os dados deste aparelho pelos da nuvem ('+new Date(c.updated_at).toLocaleString('pt-PT')+')?',()=>{aplicaNuvem(c);say('Dados restaurados da nuvem.')});
+  }catch(e){say(errPT(e.message))}
+}
+function sairConta(){yes('Sair da conta? Os dados continuam neste aparelho, mas deixam de ser enviados para a nuvem.',()=>{SS=null;saveSS();render()})}
 
 /* DESPESAS */
 const CATS=['Internet','Transporte','Entregas','Renda','Energia e água','Salários','Embalagens','Outros'];
@@ -237,6 +436,22 @@ function apagDesp(id){
   yes('Apagar esta despesa?',()=>{D.exps=D.exps.filter(e=>e.id!==id);save();render()});
 }
 
+function cobrar(i){
+  const e=ds[i],nome=e[0];
+  const desde=D.sales.filter(s=>s.pay==='Fiado'&&s.client===nome).map(s=>new Date(s.date)).sort((a,b)=>a-b)[0];
+  const msg=`Olá ${nome}, aqui é ${D.shop.name||'a loja'}. Lembramos que tem ${mt(e[1])} em aberto${desde?' desde '+desde.toLocaleDateString('pt-PT'):''}. Pode regularizar quando puder? Obrigado!`;
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Cobrar ${esc(nome)}</b></p><input id="cp" type="tel" inputmode="tel" placeholder="Telefone do cliente (ex.: 84 123 4567)" value="${esc(D.phones[nome]||'')}"><textarea id="cm" rows="5">${esc(msg)}</textarea><button class="p" id="cs">Enviar por WhatsApp</button><div style="margin-top:8px"><button style="width:100%" id="cx">Fechar</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#cx').onclick=()=>m.remove();
+  m.querySelector('#cs').onclick=()=>{
+    const tel=m.querySelector('#cp').value.trim(),txt=m.querySelector('#cm').value,n=tel.replace(/\D/g,'');
+    if(n){D.phones[nome]=tel;save()}
+    const num=n.length===9?'258'+n:n;
+    window.open('https://wa.me/'+num+'?text='+encodeURIComponent(txt),'_blank');
+  };
+}
+
 /* RELATÓRIO */
 function inPer(d){
   const x=new Date(d),n=new Date();
@@ -257,6 +472,17 @@ function relatorio(){
   ${Object.entries(bp).map(([k,v])=>`<div class="row"><span>${k}</span><b>${mt(v)}</b></div>`).join('')||'<p class="mut">Sem vendas neste período.</p>'}
   <h2>Mais vendidos</h2>
   ${top.map(([k,v])=>`<div class="row"><span>${esc(k)}</span><b>${v}</b></div>`).join('')||'<p class="mut">Sem vendas neste período.</p>'}
+  <h2>Últimas vendas</h2>
+  ${D.sales.slice(-8).reverse().map(s=>`<div class="row"><div><b>Nº ${nRec(s)}</b> · ${mt(s.total)}<div class="mut">${new Date(s.date).toLocaleDateString('pt-PT')} · ${s.pay}${s.client?' · '+esc(s.client):''}</div></div><button onclick="recId('${s.id}')">Recibo</button></div>`).join('')||'<p class="mut">Ainda sem vendas.</p>'}
+  <h2>Dados da loja (aparecem no recibo)</h2>
+  <input id="sn" placeholder="Nome da loja" value="${esc(D.shop.name)}">
+  <input id="sa" placeholder="Endereço (opcional)" value="${esc(D.shop.addr)}">
+  <div class="two"><input id="sp" placeholder="Contacto" value="${esc(D.shop.phone)}"><input id="sx" placeholder="NUIT (opcional)" value="${esc(D.shop.nuit)}"></div>
+  <input id="sm" placeholder="Mensagem no fim do recibo" value="${esc(D.shop.msg)}">
+  <div class="two"><label class="btn">${D.shop.logo?'Trocar logótipo':'Escolher logótipo'}<input id="sl" type="file" accept="image/*" hidden onchange="logoSel(this)"></label>${D.shop.logo?'<button onclick="tiraLogo()">Remover logótipo</button>':'<span></span>'}</div>
+  <button class="p" onclick="guardaLoja()">Guardar dados da loja</button>
+  <h2>Conta e backup na nuvem</h2>
+  ${SS?`<p class="mut">Conectado como <b>${esc(SS.email)}</b></p><p class="mut" id="ns">${esc(statusNuvem())}</p><div class="two"><button onclick="backupAgora()">Fazer backup agora</button><button onclick="restaurarNuvem()">Restaurar da nuvem</button></div><button style="width:100%;margin-top:8px" onclick="sairConta()">Sair da conta</button>`:`<p class="mut">Crie uma conta para guardar os dados na nuvem e recuperá-los noutro telemóvel. Só a sua conta vê os seus dados.</p><input id="ce" type="email" autocomplete="email" placeholder="Email"><input id="cw" type="password" autocomplete="current-password" placeholder="Senha (mínimo 6 caracteres)"><div class="two"><button class="sel" onclick="contaAuth('entrar')">Entrar</button><button onclick="contaAuth('novo')">Criar conta</button></div><p class="mut" id="nm"></p>`}
   <h2>Cópia de segurança</h2>
   <p class="mut">Os dados ficam neste aparelho. Guarde uma cópia de vez em quando.</p>
   <div class="two"><button onclick="exp()">Guardar cópia</button><button onclick="$('#f').click()">Restaurar cópia</button></div>
@@ -272,11 +498,12 @@ function imp(el){
   const r=new FileReader();
   r.onload=()=>{try{
     const x=JSON.parse(r.result);if(!x.products||!x.sales)throw 0;
-    yes('Substituir os dados actuais por esta cópia?',()=>{D={pays:[],exps:[],...x};save();render()});
+    yes('Substituir os dados actuais por esta cópia?',()=>{D={pays:[],exps:[],...x};D.phones=D.phones||{};D.shop=Object.assign({name:'',phone:'',addr:'',nuit:'',msg:'',logo:''},x.shop||{});save();render()});
   }catch(e){alert('Ficheiro inválido.')}};
   r.readAsText(f);
 }
 render();
+if(SS&&pend()&&navigator.onLine)backupAgora(true);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
