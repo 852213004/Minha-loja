@@ -15,6 +15,7 @@ body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 h1{display:flex;align-items:center;gap:10px;font-size:1.15rem;margin:0;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top,0px));background:linear-gradient(135deg,#1c2a8a,#2f5bea 60%,#7c4dff);color:#fff;position:sticky;top:0;z-index:2}
 .logo{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.2);font-size:.9rem;font-weight:800}
 h1 small{display:block;font-size:.75rem;font-weight:400;opacity:.85}
+.chip{margin-left:auto;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:20px;padding:6px 12px;font-size:.8rem;white-space:nowrap;flex-shrink:0}
 main{padding:12px 16px;max-width:640px;margin:auto}
 h2{font-size:1rem;margin:20px 0 8px;padding-left:10px;border-left:4px solid var(--pu)}
 input,select,button{font:inherit;color:inherit}
@@ -63,10 +64,31 @@ nav button[data-t=fiado].on{color:var(--or);box-shadow:inset 0 3px var(--or)}
 nav button[data-t=relatorio].on{color:var(--pu);box-shadow:inset 0 3px var(--pu)}
 nav button[data-t=despesas].on{color:var(--warn);box-shadow:inset 0 3px var(--warn)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.lg{padding:14px 4px 8px;max-width:440px;margin:auto}
+.lt{font-size:2.2rem;font-weight:800;color:var(--pu);margin:6px 0 2px}
+.ls{margin:0 0 26px}
+.lf{margin-bottom:22px;position:relative}
+.lf label{display:block;font-size:.9rem;color:var(--pu);margin-bottom:0}
+.lf input,.lf select{border:0;border-bottom:2px solid var(--line);border-radius:0;background:transparent;padding:10px 64px 10px 0;margin:0;font-size:1.05rem}
+.lf select{padding-right:0}
+.lf input:focus-visible,.lf select:focus-visible{outline:none;border-bottom-color:var(--pu)}
+.lf.ok input,.lf.ok select{border-bottom-color:#12a26a}
+.lf .ic{position:absolute;right:0;bottom:10px;display:flex;gap:10px;align-items:center}
+.lf .ck{color:#12a26a;display:none}
+.lf.ok .ck{display:block}
+.lf .eye{background:none;border:0;padding:0;color:var(--mut);display:flex;cursor:pointer}
+.lk{text-align:right;margin:-8px 0 22px}
+.lk button{background:none;border:0;padding:0;color:var(--pu);font-weight:700;font-size:.9rem}
+.lb{width:100%;border:0;border-radius:999px;padding:16px;background:#7c4dff;color:#fff;font-weight:700;font-size:1.1rem}
+.ld{display:flex;align-items:center;gap:12px;margin:26px 0 16px;color:var(--mut);font-size:.8rem;letter-spacing:.05em}
+.ld:before,.ld:after{content:"";flex:1;border-top:1px solid var(--line)}
+.sb{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;padding:12px}
+.lc{text-align:center;color:var(--pu);margin:26px 0 12px;font-size:.95rem}
+.lo{width:100%;border-radius:999px;padding:14px;font-weight:600}
 </style>
 </head>
 <body>
-<h1><span class="logo">ML</span><div><span id="hn">Minha Loja</span><small>Vendas e stock</small></div></h1>
+<h1><span class="logo">ML</span><div><span id="hn">Minha Loja</span><small>Vendas e stock</small></div><button id="rl" class="chip" onclick="chipTap()" style="display:none"></button></h1>
 <main id="app"></main>
 <nav>
 <button data-t="vender" onclick="tab=this.dataset.t;render()">🛒<br>Vender</button>
@@ -83,7 +105,30 @@ let cart=[],tab='vender',q='',pv='Dinheiro',cv='',rv='',per='hoje',ds=[];
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D));localStorage.setItem('minhaloja.pend','1')}catch(e){alert('Não foi possível guardar os dados neste navegador.')}agendar()};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const mt=n=>(Math.round(n*100)/100).toLocaleString('pt-PT')+' MT';
+const PAISES={
+  MZ:{nome:'Moçambique',moeda:'MT',pos:'s',loc:'pt-PT',dec:0,ddi:'258',len:[9],ex:'84 123 4567',fisc:'NUIT',pag:['Dinheiro','M-Pesa','e-Mola','Fiado']},
+  AO:{nome:'Angola',moeda:'Kz',pos:'s',loc:'pt-PT',dec:0,ddi:'244',len:[9],ex:'923 456 789',fisc:'NIF',pag:['Dinheiro','Multicaixa Express','Unitel Money','Cartão (TPA)','Fiado']},
+  BR:{nome:'Brasil',moeda:'R$',pos:'p',loc:'pt-BR',dec:2,ddi:'55',len:[10,11],ex:'(11) 91234-5678',fisc:'CNPJ/CPF',pag:['Dinheiro','Pix','Cartão de débito','Cartão de crédito','Fiado']}
+};
+let CT='MZ';try{const x=localStorage.getItem('minhaloja.pais');if(PAISES[x])CT=x}catch(e){}
+const CC=()=>(D&&D.shop&&PAISES[D.shop.country]&&D.shop.country)||CT;
+const PC=()=>PAISES[CC()];
+const optPais=sel=>Object.entries(PAISES).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${v.nome}</option>`).join('');
+const mt=n=>{const c=PC(),v=(Math.round(n*100)/100).toLocaleString(c.loc,{minimumFractionDigits:c.dec,maximumFractionDigits:2});return c.pos==='p'?c.moeda+' '+v:v+' '+c.moeda};
+const foneWA=n=>{const c=PC();n=String(n).replace(/^0+/,'');return c.len.includes(n.length)?c.ddi+n:n};
+/* português do Brasil: troca de palavras na apresentação (os dados guardados não mudam) */
+const BRMAP=[['stock','estoque'],['Stock','Estoque'],['Guardar','Salvar'],['guardar','salvar'],['Guardado','Salvo'],['guardado','salvo'],['guardada','salva'],['Apagar','Excluir'],['apagar','excluir'],['Contacto','Contato'],['telemóvel','celular'],['Telemóvel','Celular'],['ecrã','tela'],['factura','fatura'],['registada','registrada'],['registado','registrado'],['Registe','Registre'],['registar','registrar'],['Registar','Registrar'],['a acabar','acabando'],['actual','atual'],['actuais','atuais'],['Activar','Ativar'],['activar','ativar'],['activado','ativado'],['activo','ativo'],['incorrecto','incorreto'],['incorrectos','incorretos'],['projecto','projeto'],['Ficheiro','Arquivo'],['ficheiro','arquivo']];
+const BRRE=BRMAP.map(([a,b])=>[new RegExp('(?<![\\p{L}\\d])'+a+'(?![\\p{L}\\d])','gu'),b]);
+function loc(s){if(CC()!=='BR')return s;let t=String(s);for(const [r,b] of BRRE)t=t.replace(r,b);return t.trim()==='Renda'?t.replace('Renda','Aluguel'):t}
+function locNode(n){
+  if(CC()!=='BR')return;
+  if(n.nodeType===3){const t=loc(n.nodeValue);if(t!==n.nodeValue)n.nodeValue=t;return}
+  if(n.nodeType!==1||n.tagName==='SCRIPT'||n.tagName==='STYLE')return;
+  if(n.placeholder){const t=loc(n.placeholder);if(t!==n.placeholder)n.placeholder=t}
+  n.childNodes.forEach(locNode);
+}
+new MutationObserver(ms=>ms.forEach(m=>{m.addedNodes.forEach(locNode);if(m.type==='characterData')locNode(m.target)})).observe(document.body,{childList:true,subtree:true,characterData:true});
+function mudaPaisGate(v){if(!PAISES[v])return;CT=v;try{localStorage.setItem('minhaloja.pais',v)}catch(e){}const e=$('#ce')?$('#ce').value:'';render();if(e&&$('#ce'))$('#ce').value=e}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function dlg(msg,field,cb,cancel=true){
   const m=document.createElement('div');m.className='mb';
@@ -100,10 +145,15 @@ const yes=(m,cb)=>dlg(m,0,cb);
 window.alert=m=>say(m);
 
 function render(){
+  const lock=!!REC||!SS;
+  document.querySelector('nav').style.display=lock?'none':'';
+  if(lock){REC?telaRec():gate();$('#hn').textContent=D.shop.name||'Minha Loja';chipRole();return}
+  if(!ok(tab))tab='vender';
   $('#app').innerHTML={vender,produtos,fiado,despesas,relatorio}[tab]();
   $('#hn').textContent=D.shop.name||'Minha Loja';
   document.querySelector('.logo').innerHTML=D.shop.logo?`<img src="${D.shop.logo}" alt="" style="width:100%;height:100%;border-radius:10px;object-fit:cover">`:'ML';
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  document.querySelectorAll('nav button').forEach(b=>{b.style.display=ok(b.dataset.t)?'':'none';b.classList.toggle('on',b.dataset.t===tab)});
+  chipRole();
 }
 
 /* VENDER */
@@ -112,13 +162,14 @@ const lst=()=>{
   return l.map(p=>`<button class="item" ${p.qty<=0?'disabled':''} onclick="add('${p.id}')"><b>${esc(p.name)}</b><span>${mt(p.price)} · stock ${p.qty}</span></button>`).join('')||'<p class="mut">Nenhum produto. Adicione em Produtos.</p>';
 };
 function vender(){
+  if(!PC().pag.includes(pv))pv='Dinheiro';
   const total=cart.reduce((s,i)=>s+i.qty*i.price,0);
-  return `${D.shop.name?'':tipNome}<input placeholder="Procurar produto" value="${esc(q)}" oninput="q=this.value;$('#lst').innerHTML=lst()">
+  return `${D.shop.name||role!=='dono'?'':tipNome}<input placeholder="Procurar produto" value="${esc(q)}" oninput="q=this.value;$('#lst').innerHTML=lst()">
   <div class="grid" id="lst">${lst()}</div>
   <h2>Venda actual</h2>
   ${cart.map(i=>`<div class="row"><div>${esc(i.name)}<div class="mut">${mt(i.price)} cada</div></div><div class="qty"><button onclick="chg('${i.id}',-1)">−</button>${i.qty}<button onclick="chg('${i.id}',1)">+</button></div></div>`).join('')||'<p class="mut">Toque num produto para o juntar à venda.</p>'}
   <div class="tot">Total: ${mt(total)}</div>
-  <select onchange="pv=this.value;render()">${['Dinheiro','M-Pesa','e-Mola','Fiado'].map(x=>`<option ${x===pv?'selected':''}>${x}</option>`).join('')}</select>
+  <select onchange="pv=this.value;render()">${PC().pag.map(x=>`<option ${x===pv?'selected':''}>${x}</option>`).join('')}</select>
   <input placeholder="Nome do cliente (obrigatório no fiado)" value="${esc(cv)}" oninput="cv=this.value">
   ${pv==='Dinheiro'?`<input type="number" inputmode="decimal" placeholder="Valor recebido (opcional, para o troco)" value="${esc(rv)}" oninput="rv=this.value">`:''}
   <button class="p" onclick="fechar()">Fechar venda</button>${D.sales.length?'<button style="width:100%;margin-top:8px" onclick="recibo()">Recibo da última venda</button>':''}`;
@@ -140,7 +191,8 @@ function fechar(){
   if(pv==='Fiado'&&!cl)return alert('Escreva o nome do cliente para registar o fiado.');
   const total=cart.reduce((s,i)=>s+i.qty*i.price,0),recv=pv==='Dinheiro'&&+rv>0?+rv:0;
   if(recv&&recv<total)return alert('O valor recebido é menor que o total da venda.');
-  D.sales.push({id:uid(),n:D.sales.length+1,date:new Date().toISOString(),items:cart,total,pay:pv,client:cl,recv});
+  D.seq=Math.max(D.seq||0,...D.sales.map((s,i)=>s.n||i+1))+1;
+  D.sales.push({id:uid(),n:D.seq,date:new Date().toISOString(),items:cart,total,pay:pv,client:cl,recv});
   cart.forEach(i=>{D.products.find(p=>p.id===i.id).qty-=i.qty});
   save();cart=[];cv='';rv='';render();recDlg(D.sales[D.sales.length-1]);
 }
@@ -149,7 +201,7 @@ const nRec=s=>String(s.n||D.sales.indexOf(s)+1).padStart(4,'0');
 function textoRecibo(s){
   const L=D.shop,d=new Date(s.date);
   const tr=s.recv>0?['Recebido: '+mt(s.recv),'Troco: '+mt(s.recv-s.total)]:[];
-  return [`*${L.name||'Minha Loja'}*`,L.addr,L.phone?'Contacto: '+L.phone:'',L.nuit?'NUIT: '+L.nuit:'',`*RECIBO Nº ${nRec(s)}*`,d.toLocaleDateString('pt-PT')+' '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}),s.client?'Cliente: '+s.client:'','------------------',...s.items.map(i=>`${i.qty} x ${i.name}\n    ${mt(i.price)} = ${mt(i.qty*i.price)}`),'------------------',`*TOTAL: ${mt(s.total)}*`,'Pagamento: '+s.pay,...tr,L.msg].filter(Boolean).join('\n');
+  return [`*${L.name||'Minha Loja'}*`,L.addr,L.phone?'Contacto: '+L.phone:'',L.nuit?PC().fisc+': '+L.nuit:'',`*RECIBO Nº ${nRec(s)}*`,d.toLocaleDateString(PC().loc)+' '+d.toLocaleTimeString(PC().loc,{hour:'2-digit',minute:'2-digit'}),s.client?'Cliente: '+s.client:'','------------------',...s.items.map(i=>`${i.qty} x ${i.name}\n    ${mt(i.price)} = ${mt(i.qty*i.price)}`),'------------------',`*TOTAL: ${mt(s.total)}*`,'Pagamento: '+s.pay,...tr,L.msg].filter(Boolean).map(loc).join('\n');
 }
 const wrapT=(c,t,w,max)=>{const L=[];let l='';for(const p of String(t).split(' ')){const u=l?l+' '+p:p;if(c.measureText(u).width>w&&l){L.push(l);l=p}else l=u}if(l)L.push(l);if(L.length>max){L.length=max;L[max-1]=L[max-1].slice(0,-2)+'…'}return L};
 async function reciboBlob(s){
@@ -157,7 +209,7 @@ async function reciboBlob(s){
   const c0=document.createElement('canvas'),x=c0.getContext('2d');
   c0.width=W*S;c0.height=2600*S;x.scale(S,S);
   const F=(w,z)=>{x.font=`${w} ${z}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`};
-  const T=(t,px,py,col,al)=>{x.fillStyle=col;x.textAlign=al||'left';x.fillText(t,px,py)};
+  const T=(t,px,py,col,al)=>{x.fillStyle=col;x.textAlign=al||'left';x.fillText(loc(t),px,py)};
   x.fillStyle='#fff';x.fillRect(0,0,W,2600);
   const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#1c2a8a');g.addColorStop(.6,'#2f5bea');g.addColorStop(1,'#7c4dff');
   x.fillStyle=g;x.fillRect(0,0,W,160);
@@ -171,10 +223,10 @@ async function reciboBlob(s){
   let z=28;F(800,z);while(x.measureText(nm).width>W-tx-P&&z>16){z--;F(800,z)}
   T(nm,tx,70,'#fff');
   F(400,18);
-  [L.addr,[L.phone,L.nuit?'NUIT '+L.nuit:''].filter(Boolean).join('  ·  ')].filter(Boolean).forEach((t,k)=>T(t.slice(0,46),tx,98+k*24,'rgba(255,255,255,.92)'));
+  [L.addr,[L.phone,L.nuit?PC().fisc+' '+L.nuit:''].filter(Boolean).join('  ·  ')].filter(Boolean).forEach((t,k)=>T(t.slice(0,46),tx,98+k*24,'rgba(255,255,255,.92)'));
   let y=204;
   F(800,24);T('Recibo',P,y,ink);T('Nº '+nRec(s),W-P,y,'#2f5bea','right');
-  y+=30;F(400,18);T(d.toLocaleDateString('pt-PT')+'  '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}),P,y,mu);
+  y+=30;F(400,18);T(d.toLocaleDateString(PC().loc)+'  '+d.toLocaleTimeString(PC().loc,{hour:'2-digit',minute:'2-digit'}),P,y,mu);
   if(s.client){y+=26;T('Cliente: '+s.client,P,y,mu)}
   y+=26;
   x.fillStyle='#eef1f8';x.fillRect(P,y,W-2*P,38);
@@ -224,7 +276,7 @@ async function recDlg(s){
     };
   }catch(e){m.querySelector('#rp').textContent='Não foi possível criar a imagem. Use Enviar em texto.'}
 }
-function lerLoja(){D.shop={...D.shop,name:$('#sn').value.trim(),addr:$('#sa').value.trim(),phone:$('#sp').value.trim(),nuit:$('#sx').value.trim(),msg:$('#sm').value.trim()}}
+function lerLoja(){D.shop={...D.shop,country:$('#sc').value,name:$('#sn').value.trim(),addr:$('#sa').value.trim(),phone:$('#sp').value.trim(),nuit:$('#sx').value.trim(),msg:$('#sm').value.trim()}}
 function guardaLoja(){lerLoja();save();render();say('Dados da loja guardados.')}
 function logoSel(el){
   const f=el.files[0];if(!f)return;lerLoja();
@@ -246,7 +298,7 @@ function produtos(){
   <div class="two"><input id="c" type="number" inputmode="decimal" placeholder="Preço de compra"><input id="v" type="number" inputmode="decimal" placeholder="Preço de venda"><input id="s" type="number" inputmode="numeric" placeholder="Quantidade"><input id="m" type="number" inputmode="numeric" placeholder="Avisar quando restar (5)"></div>
   <button class="p" onclick="novo()">Guardar produto</button>
   <h2>Stock (${D.products.length})</h2>
-  ${D.products.map(p=>`<div class="row"><div><b>${esc(p.name)}</b><div class="mut">Compra ${mt(p.cost)} · Venda ${mt(p.price)}</div><div class="${p.qty<=p.min?'low':'mut'}">Stock: ${p.qty}${p.qty<=p.min?' (a acabar)':''}</div></div><div class="qty"><button onclick="entrada('${p.id}')">+ Entrada</button><button onclick="apagar('${p.id}')">Apagar</button></div></div>`).join('')||'<p class="mut">Ainda sem produtos.</p>'}`;
+  ${D.products.map(p=>`<div class="row"><div><b>${esc(p.name)}</b><div class="mut">Compra ${mt(p.cost)} · Venda ${mt(p.price)}</div><div class="${p.qty<=p.min?'low':'mut'}">Stock: ${p.qty}${p.qty<=p.min?' (a acabar)':''}</div></div><div class="qty"><button onclick="edProd('${p.id}')">Editar</button><button onclick="entrada('${p.id}')">+ Entrada</button></div></div>`).join('')||'<p class="mut">Ainda sem produtos.</p>'}`;
 }
 function novo(){
   const n=$('#n').value.trim(),c=+$('#c').value,v=+$('#v').value,s=+$('#s').value||0,m=$('#m').value===''?5:+$('#m').value;
@@ -280,7 +332,157 @@ function rec(i){
   ask('Quanto pagou '+e[0]+'? (deve '+mt(e[1])+')',n=>{D.pays.push({id:uid(),client:e[0],amount:Math.min(n,e[1]),date:new Date().toISOString()});save();render()});
 }
 
+/* ACESSO */
+let role=D.pin?'vendedor':'dono',act=Date.now(),tent=0,bloq=0;
+const ok=t=>role==='dono'||t==='vender'||t==='fiado';
+async function hPin(p,salt){
+  const b=new TextEncoder().encode(salt+':'+p);
+  if(window.crypto&&crypto.subtle){const d=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  let h=5381;for(const c of b)h=((h<<5)+h+c)>>>0;return 'x'+h;
+}
+async function certoPin(p){return !!D.pin&&/^\d{4}$/.test(p)&&await hPin(p,D.pin.s)===D.pin.h}
+async function gravaPin(p){const s=uid();D.pin={s,h:await hPin(p,s)};save();render()}
+function chipRole(){const c=$('#rl');if(!c)return;c.style.display=D.pin&&SS&&!REC?'':'none';c.textContent=D.pin?(role==='dono'?'🔓 Dono':'🔒 Vendedor'):''}
+function bloquear(){if(D.pin){role='vendedor';render()}}
+function chipTap(){role==='dono'?bloquear():pedePin()}
+addEventListener('pointerdown',()=>{act=Date.now()},true);
+setInterval(()=>{if(D.pin&&role==='dono'&&Date.now()-act>5*60000)bloquear()},30000);
+function pedePin(){
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Modo dono</b></p><p class="mut">Escreva o PIN do dono.</p><input id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" autocomplete="off"><button class="p" id="pk">Entrar</button><div class="two" style="margin-top:8px"><button id="pf">Esqueci o PIN</button><button id="px">Cancelar</button></div></div>`;
+  document.body.appendChild(m);m.querySelector('#pn').focus();
+  m.querySelector('#px').onclick=()=>m.remove();
+  m.querySelector('#pf').onclick=()=>{m.remove();esqueciPin()};
+  m.querySelector('#pk').onclick=async()=>{
+    const i=m.querySelector('#pn');
+    if(Date.now()<bloq)return say('Muitas tentativas. Espere meio minuto e tente outra vez.');
+    if(await certoPin(i.value)){tent=0;m.remove();role='dono';act=Date.now();render()}
+    else{i.value='';if(++tent>=5){tent=0;bloq=Date.now()+30000}say('PIN incorrecto.')}
+  };
+}
+function pinForm(t,ph,cb){
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>${t}</b></p>${ph.map((x,i)=>`<input id="f${i}" type="password" inputmode="numeric" maxlength="4" placeholder="${x}" autocomplete="off">`).join('')}<button class="p" id="fk">Confirmar</button><div style="margin-top:8px"><button style="width:100%" id="fx">Cancelar</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#fx').onclick=()=>m.remove();
+  m.querySelector('#fk').onclick=async()=>{const v=ph.map((_,i)=>m.querySelector('#f'+i).value);if(await cb(v)!==false)m.remove()};
+}
+async function activarPin(){
+  const a=$('#p1').value,b=$('#p2').value;
+  if(!/^\d{4}$/.test(a)||a!==b)return say('O PIN deve ter 4 dígitos e ser igual nos dois campos.');
+  const go=async()=>{await gravaPin(a);role='dono';say('PIN activado. Da próxima vez a app abre em modo vendedor. Toque em 🔒 no topo para entrar como dono.')};
+  if(!SS)yes('Sem conta na nuvem, não poderá recuperar o PIN se o esquecer. Continuar mesmo assim?',go);else go();
+}
+function mudarPin(){
+  pinForm('Mudar PIN',['PIN actual','Novo PIN (4 dígitos)','Repetir novo PIN'],async v=>{
+    if(!await certoPin(v[0])){say('PIN actual incorrecto.');return false}
+    if(!/^\d{4}$/.test(v[1])||v[1]!==v[2]){say('O novo PIN deve ter 4 dígitos e ser igual nos dois campos.');return false}
+    await gravaPin(v[1]);say('PIN alterado.');
+  });
+}
+function removerPin(){
+  pinForm('Remover PIN',['PIN actual'],async v=>{
+    if(!await certoPin(v[0])){say('PIN incorrecto.');return false}
+    D.pin=null;role='dono';save();render();say('PIN removido. Qualquer pessoa pode usar tudo.');
+  });
+}
+function esqueciPin(){
+  if(!SS)return say('Sem conta na nuvem não é possível repor o PIN. Contacte o suporte.');
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Repor o PIN</b></p><p class="mut">Escreva a senha da conta ${esc(SS.email)}. Precisa de internet.</p><input id="ps" type="password" placeholder="Senha da conta" autocomplete="off"><button class="p" id="pc">Confirmar</button><div style="margin-top:8px"><button style="width:100%" id="pq">Cancelar</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#pq').onclick=()=>m.remove();
+  m.querySelector('#pc').onclick=async()=>{
+    try{
+      await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:SS.email,password:m.querySelector('#ps').value})},false);
+      m.remove();D.pin=null;role='dono';save();render();say('PIN removido. Defina um novo PIN em Relatório.');
+    }catch(e){say(errPT(e.message))}
+  };
+}
+
 /* NUVEM */
+const HP=new URLSearchParams(location.hash.replace(/^#/,''));
+let REC=HP.get('type')==='recovery'&&HP.get('access_token')?{a:HP.get('access_token'),r:HP.get('refresh_token')||''}:null;
+const HERR=HP.get('error_description')||'';
+let gm='entrar';
+const GOOGLE_ON=false;
+const SV='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const eyeSVG=`<svg width="22" height="22" viewBox="0 0 24 24" ${SV}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const ckSVG=`<svg class="ck" width="22" height="22" viewBox="0 0 24 24" ${SV}><path d="M20 6L9 17l-5-5"/></svg>`;
+const gSVG=`<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+function vCampo(){
+  const e=$('#ce'),w=$('#cw');if(!e||!w)return;
+  $('#fe').classList.toggle('ok',/^\S+@\S+\.\S+$/.test(e.value.trim()));
+  $('#fw').classList.toggle('ok',w.value.length>=6);
+}
+function verSenha(){const w=$('#cw');w.type=w.type==='password'?'text':'password'}
+function trocaGate(m){gm=m;gate()}
+function gate(){
+  const novo=gm==='criar',modo=novo?'novo':'entrar';
+  $('#app').innerHTML=`<div class="lg">
+  <div class="lt">${novo?'Criar conta':'Login'}</div>
+  <p class="ls">${novo?'Crie a sua conta para começar':'Entre para acessar a plataforma'}</p>
+  ${novo?`<div class="lf ok"><label>País *</label><select onchange="mudaPaisGate(this.value)">${optPais(CT)}</select></div>`:''}
+  <div class="lf" id="fe"><label for="ce">Email *</label><input id="ce" type="email" autocomplete="email" inputmode="email" oninput="vCampo()"><div class="ic">${ckSVG}</div></div>
+  <div class="lf" id="fw"><label for="cw">Senha *</label><input id="cw" type="password" autocomplete="${novo?'new-password':'current-password'}" placeholder="${novo?'Mínimo 6 caracteres':''}" oninput="vCampo()" onkeydown="if(event.key==='Enter')contaAuth('${modo}')"><div class="ic">${ckSVG}<button type="button" class="eye" onclick="verSenha()" aria-label="Mostrar ou esconder a senha">${eyeSVG}</button></div></div>
+  ${novo?'':'<div class="lk"><button type="button" onclick="esqueciSenha()">Esqueceu a senha?</button></div>'}
+  <button class="lb" onclick="contaAuth('${modo}')">${novo?'Criar conta':'Entrar'}</button>
+  <p class="mut" id="nm" style="text-align:center">${esc(HERR)}</p>
+  ${GOOGLE_ON?`<div class="ld">OU CONTINUE COM</div><button class="sb" onclick="entrarGoogle()">${gSVG}Google</button>`:''}
+  <div class="lc">${novo?'Já tem uma conta?':'Ainda não tem uma conta?'}</div>
+  <button class="lo" onclick="trocaGate('${novo?'entrar':'criar'}')">${novo?'Entrar':'Experimente grátis'}</button>
+  </div>`;
+}
+function entrarGoogle(){location.href=SB+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(location.origin+location.pathname)}
+let OA=(!REC&&HP.get('access_token'))?{a:HP.get('access_token'),r:HP.get('refresh_token')||'',x:+HP.get('expires_in')||3600}:null;
+async function entradaOAuth(){
+  const o=OA;OA=null;
+  try{
+    const r=await fetch(SB+'/auth/v1/user',{headers:{apikey:KEY,Authorization:'Bearer '+o.a}});
+    const j=await r.json();if(!r.ok||!j.id)throw new Error(j.msg||j.message||'Erro '+r.status);
+    history.replaceState(null,'',location.pathname+location.search);
+    guardaSessao({access_token:o.a,refresh_token:o.r,expires_in:o.x,user:{id:j.id}},j.email);
+    if(!D.shop.country)D.shop.country=CT;
+    await reconciliar();
+  }catch(e){say(errPT(e.message))}
+}
+function telaRec(){
+  $('#app').innerHTML=`<h2>Nova senha</h2>
+  <p class="mut">Escolha a nova senha da sua conta.</p>
+  <input id="n1" type="password" autocomplete="new-password" placeholder="Nova senha (mínimo 6 caracteres)">
+  <input id="n2" type="password" autocomplete="new-password" placeholder="Repetir a nova senha">
+  <button class="p" onclick="gravaSenha()">Guardar nova senha</button>`;
+}
+async function esqueciSenha(){
+  const em=($('#ce').value||'').trim();
+  if(!/^\S+@\S+\.\S+$/.test(em))return say('Escreva primeiro o seu email no campo Email.');
+  try{
+    await sbFetch('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:JSON.stringify({email:em})},false);
+    say('Se este email tiver conta, enviámos uma mensagem com o link para criar uma nova senha. Veja também o spam.');
+  }catch(e){say(errPT(e.message))}
+}
+async function gravaSenha(){
+  const a=$('#n1').value,b=$('#n2').value;
+  if(a.length<6||a!==b)return say('A senha deve ter pelo menos 6 caracteres e ser igual nos dois campos.');
+  try{
+    const r=await fetch(SB+'/auth/v1/user',{method:'PUT',headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+REC.a},body:JSON.stringify({password:a})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.msg||j.message||j.error_description||('Erro '+r.status));
+    history.replaceState(null,'',location.pathname+location.search);
+    guardaSessao({access_token:REC.a,refresh_token:REC.r,expires_in:3000,user:{id:j.id}},j.email);
+    REC=null;await reconciliar();
+  }catch(e){say(errPT(e.message))}
+}
+function sairConta(){
+  yes('Sair da conta? Os dados deste aparelho serão apagados e ficam guardados na nuvem.',async()=>{
+    if(pend()&&navigator.onLine)await backupAgora(true);
+    if(pend())return say('Há alterações que ainda não estão na nuvem. Ligue à internet e tente outra vez.');
+    SS=null;saveSS();
+    D=norm({products:[],sales:[],pays:[]});cart=[];role='dono';
+    try{localStorage.removeItem(K);localStorage.removeItem('minhaloja.pend')}catch(e){}
+    render();
+  });
+}
 const SB='https://urihyodoueorbkpyjqzw.supabase.co',KEY='sb_publishable_GCp0BBQ_7B2bqoYfsWXf-w_IsKhOSNi';
 let SS=null,bt=null;const sy={busy:false};
 try{SS=JSON.parse(localStorage.getItem('minhaloja.sess'))}catch(e){}
@@ -314,7 +516,7 @@ const nuvemMsg=m=>{const e=$('#nm');if(e)e.textContent=m};
 function statusNuvem(){
   if(!SS)return '';
   if(sy.busy)return 'A guardar na nuvem…';
-  const l=SS.last?'Último backup: '+new Date(SS.last).toLocaleString('pt-PT'):'Ainda sem backup.';
+  const l=SS.last?'Último backup: '+new Date(SS.last).toLocaleString(PC().loc):'Ainda sem backup.';
   return (pend()?'Alterações por enviar. ':'Tudo guardado na nuvem. ')+l;
 }
 function atualizaStatus(){const e=$('#ns');if(e)e.textContent=statusNuvem()}
@@ -344,7 +546,7 @@ function agendar(){
 addEventListener('online',()=>{if(SS&&pend())backupAgora(true)});
 function confl(c){
   const m=document.createElement('div');m.className='mb';
-  m.innerHTML=`<div class="md"><p><b>Já existe um backup na nuvem</b></p><p class="mut">Último backup: ${esc(new Date(c.updated_at).toLocaleString('pt-PT'))}. Este aparelho também tem dados. Qual quer manter?</p><button class="p" id="k1">Usar os dados da nuvem</button><button style="width:100%;margin-top:8px" id="k2">Manter este aparelho (substitui a nuvem)</button></div>`;
+  m.innerHTML=`<div class="md"><p><b>Já existe um backup na nuvem</b></p><p class="mut">Último backup: ${esc(new Date(c.updated_at).toLocaleString(PC().loc))}. Este aparelho também tem dados. Qual quer manter?</p><button class="p" id="k1">Usar os dados da nuvem</button><button style="width:100%;margin-top:8px" id="k2">Manter este aparelho (substitui a nuvem)</button></div>`;
   document.body.appendChild(m);
   m.querySelector('#k1').onclick=()=>{m.remove();aplicaNuvem(c);say('Dados da nuvem carregados.')};
   m.querySelector('#k2').onclick=async()=>{m.remove();await backupAgora(true);render()};
@@ -366,6 +568,7 @@ async function contaAuth(modo){
       if(!j.access_token){nuvemMsg('');return say('Conta criada. Confirme o email (veja a caixa de entrada e o spam) e depois toque em Entrar.')}
     }else j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:em,password:pw})},false);
     guardaSessao(j,em);nuvemMsg('');
+    if(!D.shop.country)D.shop.country=CT;
     await reconciliar();
   }catch(e){nuvemMsg('');say(errPT(e.message))}
 }
@@ -373,10 +576,42 @@ async function restaurarNuvem(){
   try{
     const c=await nuvemGet();
     if(!c)return say('Ainda não há backup na nuvem.');
-    yes('Substituir os dados deste aparelho pelos da nuvem ('+new Date(c.updated_at).toLocaleString('pt-PT')+')?',()=>{aplicaNuvem(c);say('Dados restaurados da nuvem.')});
+    yes('Substituir os dados deste aparelho pelos da nuvem ('+new Date(c.updated_at).toLocaleString(PC().loc)+')?',()=>{aplicaNuvem(c);say('Dados restaurados da nuvem.')});
   }catch(e){say(errPT(e.message))}
 }
-function sairConta(){yes('Sair da conta? Os dados continuam neste aparelho, mas deixam de ser enviados para a nuvem.',()=>{SS=null;saveSS();render()})}
+
+function edProd(id){
+  const p=D.products.find(x=>x.id===id);if(!p)return;
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Editar produto</b></p>
+  <div class="mut">Nome</div><input id="en" value="${esc(p.name)}">
+  <div class="two">
+    <div><div class="mut">Preço de compra</div><input id="ec" type="number" inputmode="decimal" value="${p.cost}"></div>
+    <div><div class="mut">Preço de venda</div><input id="ev" type="number" inputmode="decimal" value="${p.price}"></div>
+    <div><div class="mut">Stock</div><input id="eq" type="number" inputmode="numeric" value="${p.qty}"></div>
+    <div><div class="mut">Avisar quando restar</div><input id="em" type="number" inputmode="numeric" value="${p.min}"></div>
+  </div>
+  <button class="p" id="es">Guardar alterações</button>
+  <div class="two" style="margin-top:8px"><button id="ea">Apagar produto</button><button id="ex">Cancelar</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#ex').onclick=()=>m.remove();
+  m.querySelector('#ea').onclick=()=>{m.remove();apagar(id)};
+  m.querySelector('#es').onclick=()=>{
+    const n=m.querySelector('#en').value.trim(),c=+m.querySelector('#ec').value,v=+m.querySelector('#ev').value,q=+m.querySelector('#eq').value,mi=+m.querySelector('#em').value;
+    if(!n||!(v>0)||q<0)return say('Escreva o nome, um preço de venda maior que zero e um stock válido.');
+    p.name=n;p.cost=c||0;p.price=v;p.qty=Math.floor(q);p.min=mi>=0?Math.floor(mi):5;
+    cart.forEach(i=>{if(i.id===id){i.name=p.name;i.price=p.price;i.cost=p.cost;i.qty=Math.min(i.qty,p.qty)}});
+    cart=cart.filter(i=>i.qty>0);
+    m.remove();save();render();
+  };
+}
+function anular(id){
+  const s=D.sales.find(x=>x.id===id);if(!s)return;
+  yes('Anular a venda Nº '+nRec(s)+' ('+mt(s.total)+')? O stock volta ao que era.',()=>{
+    s.items.forEach(i=>{const p=D.products.find(x=>x.id===i.id);if(p)p.qty+=i.qty});
+    D.sales=D.sales.filter(x=>x.id!==id);save();render();
+  });
+}
 
 /* DESPESAS */
 const CATS=['Internet','Transporte','Entregas','Renda','Energia e água','Salários','Embalagens','Outros'];
@@ -413,7 +648,7 @@ function despesas(){
   const it=[['Mercadoria vendida',r.cmv],...Object.entries(r.by)].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   return `<h2>Nova despesa</h2>
   <select id="dc">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>
-  <div class="two"><input id="da" type="number" inputmode="decimal" placeholder="Valor (MT)"><input id="dn" placeholder="Nota (opcional)"></div>
+  <div class="two"><input id="da" type="number" inputmode="decimal" placeholder="Valor (${PC().moeda})"><input id="dn" placeholder="Nota (opcional)"></div>
   <button class="p" onclick="novaDesp()">Guardar despesa</button>
   <h2>Resumo</h2>
   ${perBar()}
@@ -424,7 +659,7 @@ function despesas(){
   <h2>Recomendações (beta)</h2>
   ${dicas(r).map(x=>`<div class="tip">${x}</div>`).join('')}
   <h2>Despesas registadas</h2>
-  ${r.E.slice().reverse().slice(0,15).map(e=>`<div class="row"><div><b>${esc(e.cat)}</b><div class="mut">${new Date(e.date).toLocaleDateString('pt-PT')}${e.note?' · '+esc(e.note):''}</div></div><div class="qty"><b>${mt(e.amount)}</b><button onclick="apagDesp('${e.id}')">×</button></div></div>`).join('')||'<p class="mut">Nenhuma despesa neste período.</p>'}`;
+  ${r.E.slice().reverse().slice(0,15).map(e=>`<div class="row"><div><b>${esc(e.cat)}</b><div class="mut">${new Date(e.date).toLocaleDateString(PC().loc)}${e.note?' · '+esc(e.note):''}</div></div><div class="qty"><b>${mt(e.amount)}</b><button onclick="apagDesp('${e.id}')">×</button></div></div>`).join('')||'<p class="mut">Nenhuma despesa neste período.</p>'}`;
 }
 function novaDesp(){
   const a=+$('#da').value;
@@ -439,15 +674,15 @@ function apagDesp(id){
 function cobrar(i){
   const e=ds[i],nome=e[0];
   const desde=D.sales.filter(s=>s.pay==='Fiado'&&s.client===nome).map(s=>new Date(s.date)).sort((a,b)=>a-b)[0];
-  const msg=`Olá ${nome}, aqui é ${D.shop.name||'a loja'}. Lembramos que tem ${mt(e[1])} em aberto${desde?' desde '+desde.toLocaleDateString('pt-PT'):''}. Pode regularizar quando puder? Obrigado!`;
+  const msg=`Olá ${nome}, aqui é ${D.shop.name||'a loja'}. Lembramos que tem ${mt(e[1])} em aberto${desde?' desde '+desde.toLocaleDateString(PC().loc):''}. Pode regularizar quando puder? Obrigado!`;
   const m=document.createElement('div');m.className='mb';
-  m.innerHTML=`<div class="md"><p><b>Cobrar ${esc(nome)}</b></p><input id="cp" type="tel" inputmode="tel" placeholder="Telefone do cliente (ex.: 84 123 4567)" value="${esc(D.phones[nome]||'')}"><textarea id="cm" rows="5">${esc(msg)}</textarea><button class="p" id="cs">Enviar por WhatsApp</button><div style="margin-top:8px"><button style="width:100%" id="cx">Fechar</button></div></div>`;
+  m.innerHTML=`<div class="md"><p><b>Cobrar ${esc(nome)}</b></p><input id="cp" type="tel" inputmode="tel" placeholder="Telefone do cliente (ex.: ${PC().ex})" value="${esc(D.phones[nome]||'')}"><textarea id="cm" rows="5">${esc(msg)}</textarea><button class="p" id="cs">Enviar por WhatsApp</button><div style="margin-top:8px"><button style="width:100%" id="cx">Fechar</button></div></div>`;
   document.body.appendChild(m);
   m.querySelector('#cx').onclick=()=>m.remove();
   m.querySelector('#cs').onclick=()=>{
     const tel=m.querySelector('#cp').value.trim(),txt=m.querySelector('#cm').value,n=tel.replace(/\D/g,'');
     if(n){D.phones[nome]=tel;save()}
-    const num=n.length===9?'258'+n:n;
+    const num=foneWA(n);
     window.open('https://wa.me/'+num+'?text='+encodeURIComponent(txt),'_blank');
   };
 }
@@ -473,14 +708,17 @@ function relatorio(){
   <h2>Mais vendidos</h2>
   ${top.map(([k,v])=>`<div class="row"><span>${esc(k)}</span><b>${v}</b></div>`).join('')||'<p class="mut">Sem vendas neste período.</p>'}
   <h2>Últimas vendas</h2>
-  ${D.sales.slice(-8).reverse().map(s=>`<div class="row"><div><b>Nº ${nRec(s)}</b> · ${mt(s.total)}<div class="mut">${new Date(s.date).toLocaleDateString('pt-PT')} · ${s.pay}${s.client?' · '+esc(s.client):''}</div></div><button onclick="recId('${s.id}')">Recibo</button></div>`).join('')||'<p class="mut">Ainda sem vendas.</p>'}
+  ${D.sales.slice(-8).reverse().map(s=>`<div class="row"><div><b>Nº ${nRec(s)}</b> · ${mt(s.total)}<div class="mut">${new Date(s.date).toLocaleDateString(PC().loc)} · ${s.pay}${s.client?' · '+esc(s.client):''}</div></div><div class="qty"><button onclick="recId('${s.id}')">Recibo</button><button onclick="anular('${s.id}')">Anular</button></div></div>`).join('')||'<p class="mut">Ainda sem vendas.</p>'}
   <h2>Dados da loja (aparecem no recibo)</h2>
+  <div class="mut">País (define a moeda e as formas de pagamento)</div><select id="sc">${optPais(CC())}</select>
   <input id="sn" placeholder="Nome da loja" value="${esc(D.shop.name)}">
   <input id="sa" placeholder="Endereço (opcional)" value="${esc(D.shop.addr)}">
-  <div class="two"><input id="sp" placeholder="Contacto" value="${esc(D.shop.phone)}"><input id="sx" placeholder="NUIT (opcional)" value="${esc(D.shop.nuit)}"></div>
+  <div class="two"><input id="sp" placeholder="Contacto" value="${esc(D.shop.phone)}"><input id="sx" placeholder="${PC().fisc} (opcional)" value="${esc(D.shop.nuit)}"></div>
   <input id="sm" placeholder="Mensagem no fim do recibo" value="${esc(D.shop.msg)}">
   <div class="two"><label class="btn">${D.shop.logo?'Trocar logótipo':'Escolher logótipo'}<input id="sl" type="file" accept="image/*" hidden onchange="logoSel(this)"></label>${D.shop.logo?'<button onclick="tiraLogo()">Remover logótipo</button>':'<span></span>'}</div>
   <button class="p" onclick="guardaLoja()">Guardar dados da loja</button>
+  <h2>Acesso: dono e vendedor</h2>
+  ${D.pin?`<p class="mut">PIN do dono activo. A app abre em modo vendedor (só Vender e Fiado). Toque em 🔒 no topo para entrar como dono.</p><div class="two"><button onclick="mudarPin()">Mudar PIN</button><button onclick="removerPin()">Remover PIN</button></div><button style="width:100%;margin-top:8px" onclick="bloquear()">Bloquear agora</button>`:`<p class="mut">Defina um PIN de 4 dígitos. Depois, a app abre em modo vendedor (só Vender e Fiado) e relatórios, preços e despesas ficam só para o dono.</p><input id="p1" type="password" inputmode="numeric" maxlength="4" placeholder="Novo PIN (4 dígitos)" autocomplete="off"><input id="p2" type="password" inputmode="numeric" maxlength="4" placeholder="Repetir PIN" autocomplete="off"><button class="p" onclick="activarPin()">Activar PIN do dono</button>`}
   <h2>Conta e backup na nuvem</h2>
   ${SS?`<p class="mut">Conectado como <b>${esc(SS.email)}</b></p><p class="mut" id="ns">${esc(statusNuvem())}</p><div class="two"><button onclick="backupAgora()">Fazer backup agora</button><button onclick="restaurarNuvem()">Restaurar da nuvem</button></div><button style="width:100%;margin-top:8px" onclick="sairConta()">Sair da conta</button>`:`<p class="mut">Crie uma conta para guardar os dados na nuvem e recuperá-los noutro telemóvel. Só a sua conta vê os seus dados.</p><input id="ce" type="email" autocomplete="email" placeholder="Email"><input id="cw" type="password" autocomplete="current-password" placeholder="Senha (mínimo 6 caracteres)"><div class="two"><button class="sel" onclick="contaAuth('entrar')">Entrar</button><button onclick="contaAuth('novo')">Criar conta</button></div><p class="mut" id="nm"></p>`}
   <h2>Cópia de segurança</h2>
@@ -503,6 +741,7 @@ function imp(el){
   r.readAsText(f);
 }
 render();
+if(OA)entradaOAuth();
 if(SS&&pend()&&navigator.onLine)backupAgora(true);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
