@@ -768,7 +768,7 @@ function cardEnc(e){
   <div class="mut ei">${esc(e.itens).replace(/\n/g,'<br>')}</div>
   <div class="bg"><div style="width:${pct}%;background:#12a26a"></div></div>
   <div class="er"><span>Total ${mt(e.total)}</span><span>Pago ${mt(p)}</span><b class="${f>0.005?'low':''}">Falta ${mt(f)}</b></div>
-  <div class="mut">${eta}</div>
+  <div class="mut">${eta}</div>${linhaFrete(e)}
   <div class="qty ea"><button onclick="pagEnc('${e.id}')">+ Pagamento</button><button onclick="estEnc('${e.id}')">Estado</button><button onclick="avisEnc('${e.id}')">Avisar</button><button onclick="faturaEnc('${e.id}')">Factura</button><button onclick="editEnc('${e.id}')">Editar</button></div></div>`;
 }
 function encomendas(){
@@ -892,19 +892,115 @@ async function encBlob(e){
 }
 
 /* DESPESAS */
-const CATS=['Internet','Transporte','Entregas','Renda','Energia e água','Salários','Embalagens','Outros'];
-const CCOL={'Mercadoria vendida':'#2f5bea','Internet':'#7c4dff','Transporte':'#f08a24','Entregas':'#e5484d','Renda':'#12a26a','Energia e água':'#d6a100','Salários':'#0e9fb3','Embalagens':'#c2410c','Outros':'#6b7394'};
+const CATS=['Internet','Transporte','Frete de importação','Entregas','Renda','Energia e água','Salários','Embalagens','Outros'];
+const CCOL={'Mercadoria vendida':'#2f5bea','Internet':'#7c4dff','Transporte':'#f08a24','Frete de importação':'#0e9fb3','Entregas':'#e5484d','Renda':'#12a26a','Energia e água':'#d6a100','Salários':'#0e9fb3','Embalagens':'#c2410c','Outros':'#6b7394'};
 const TIP={'Internet':'Compare pacotes e contrate só a velocidade de que precisa.','Transporte':'Junte as compras de mercadoria numa só viagem e evite deslocações com pouca carga.','Entregas':'Junte as entregas por zona e por dia, ou cobre uma taxa de entrega.','Renda':'Veja se vale a pena negociar o contrato ou partilhar o espaço.','Energia e água':'Desligue equipamentos sem uso e verifique desperdícios.','Salários':'Confirme se as horas de trabalho acompanham os períodos de mais vendas.','Embalagens':'Compre em maior quantidade e compare fornecedores.','Outros':'Escreva uma nota em cada despesa para perceber o que é.'};
 const perBar=()=>`<div class="per">${[['hoje','Hoje'],['7','7 dias'],['mes','Este mês']].map(([k,l])=>`<button class="${per===k?'sel':''}" onclick="per='${k}';render()">${l}</button>`).join('')}</div>`;
+const FRETE='Frete de importação';
 function resumo(){
   const S=D.sales.filter(s=>inPer(s.date)),E=D.exps.filter(e=>inPer(e.date));
+  const imp=E.filter(e=>e.cat===FRETE),E2=E.filter(e=>e.cat!==FRETE);
   const rev=S.reduce((a,s)=>a+s.total,0);
   const cmv=S.reduce((a,s)=>a+s.items.reduce((b,i)=>b+custoI(i),0),0);
-  const by={};E.forEach(e=>by[e.cat]=(by[e.cat]||0)+e.amount);
-  const ext=E.reduce((a,e)=>a+e.amount,0);
+  const by={};E2.forEach(e=>by[e.cat]=(by[e.cat]||0)+e.amount);
+  const ext=E2.reduce((a,e)=>a+e.amount,0),impT=imp.reduce((a,e)=>a+e.amount,0);
   const dsc=S.reduce((a,s)=>a+(s.desc||0),0),bruta=S.reduce((a,s)=>a+subtotal(s),0),nDesc=S.filter(s=>(s.desc||0)>0).length;
   const pr=S.map(s=>s.items.reduce((b,i)=>b+custoI(i),0)-s.total).filter(v=>v>0.005);
-  return {S,E,rev,cmv,by,ext,dsc,bruta,nDesc,nPerda:pr.length,perda:pr.reduce((a,v)=>a+v,0),net:rev-cmv-ext};
+  return {S,E,imp,impT,rev,cmv,by,ext,dsc,bruta,nDesc,nPerda:pr.length,perda:pr.reduce((a,v)=>a+v,0),net:rev-cmv-ext};
+}
+const pagoF=e=>(e.pagos||[]).reduce((a,p)=>a+p.v,0);
+const faltaF=e=>Math.max(0,e.amount-pagoF(e));
+function cardFrete(e){
+  const p=pagoF(e),f=faltaF(e);
+  return `<div class="enc"><div class="eh"><b>${new Date(e.date).toLocaleDateString(PC().loc)}${e.note?' · '+esc(e.note):''}</b><span class="mut">${e.rat?esc(e.dest||'repartido')+' ✓':'por alocar'}</span></div><div class="er"><span>Total ${mt(e.amount)}</span><span>Pago ${mt(p)}</span><b class="${f>0.005?'low':''}">Falta ${mt(f)}</b></div><div class="bg"><div style="width:${e.amount>0?Math.min(100,p/e.amount*100):100}%;background:#12a26a"></div></div><div class="qty ea" style="margin-top:8px;flex-wrap:wrap">${f>0.005?`<button onclick="pagFrete('${e.id}')">+ Pagamento</button>`:''}${e.rat?'':`<button onclick="ratear('${e.id}')">Ratear</button>`}<button onclick="apagDesp('${e.id}')">×</button></div></div>`;
+}
+function fretesHtml(){
+  const L=D.exps.filter(e=>e.cat===FRETE&&(inPer(e.date)||faltaF(e)>0.005)).slice().reverse();
+  if(!L.length)return '';
+  const t=L.reduce((a,e)=>a+e.amount,0),p=L.reduce((a,e)=>a+pagoF(e),0);
+  return `<h2>Frete de importação</h2><div class="two"><div class="st b"><div class="mut">Total do frete</div><div class="num">${mt(t)}</div></div><div class="st ${t-p>0.005?'r':'g'}"><div class="mut">Falta pagar</div><div class="num">${mt(Math.max(0,t-p))}</div></div></div><p class="mut">Pago até agora: ${mt(p)}. O frete não entra no lucro do dia: aloque-o (Ratear) no custo dos produtos ou de uma encomenda.</p>${L.map(cardFrete).join('')}`;
+}
+function pagFrete(id){
+  const e=D.exps.find(x=>x.id===id),f=faltaF(e);
+  ask('Quanto pagou deste frete? (falta '+mt(f)+')',n=>{(e.pagos=e.pagos||[]).push({d:new Date().toISOString(),v:Math.min(n,f)});save();render()});
+}
+function virarFrete(id){
+  const e=D.exps.find(x=>x.id===id);if(!e)return;
+  escolha('Este frete de '+mt(e.amount)+' já foi pago?',[{v:'tudo',t:'Já está todo pago'},{v:'nada',t:'Ainda não paguei nada'},{v:'parte',t:'Paguei uma parte'}],q=>{
+    e.cat=FRETE;e.pagos=[];
+    const fim=()=>{save();render()};
+    if(q==='tudo'){e.pagos.push({d:e.date,v:e.amount});fim()}
+    else if(q==='parte')ask('Quanto já pagou deste frete?',n=>{e.pagos.push({d:new Date().toISOString(),v:Math.min(n,e.amount)});fim()});
+    else fim();
+  });
+}
+function linhaFrete(en){
+  if(!en.frete)return '';
+  const L=(en.fretesIds||[]).map(i=>D.exps.find(x=>x.id===i)).filter(Boolean),p=L.reduce((a,x)=>a+pagoF(x),0),f=L.reduce((a,x)=>a+faltaF(x),0);
+  return `<div class="mut">Frete desta encomenda: total ${mt(en.frete)}${L.length?' · pago '+mt(p)+' · falta '+mt(f):''}${en.freteCli?' (pago pelo cliente)':''}</div>`;
+}
+function escolha(tit,op,cb,ok){
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>${esc(tit)}</b></p><select id="esl">${op.map(o=>`<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('')}</select><button class="p" id="eok">${ok||'Continuar'}</button><div style="margin-top:8px"><button style="width:100%" id="ecn">Cancelar</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#ecn').onclick=()=>m.remove();
+  m.querySelector('#eok').onclick=()=>{const v=m.querySelector('#esl').value;m.remove();cb(v)};
+}
+function ratear(id){
+  const e=D.exps.find(x=>x.id===id);if(!e)return;
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Onde colocar o frete de ${mt(e.amount)}?</b></p><button class="lo" style="margin-bottom:8px;text-align:left" id="a1"><b>Juntar ao stock</b><div class="mut">Reparte por vários produtos do lote</div></button><button class="lo" style="margin-bottom:8px;text-align:left" id="a2"><b>Separar numa encomenda</b><div class="mut">Fica só nessa encomenda de cliente</div></button><button class="lo" style="margin-bottom:8px;text-align:left" id="a3"><b>Só um produto</b><div class="mut">Entra no custo de um único produto</div></button><button class="lo" style="margin-bottom:8px;text-align:left" id="a4"><b>Outra categoria</b><div class="mut">Passa a ser outra despesa (internet, entregas...)</div></button><button style="width:100%" id="a0">Cancelar</button></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#a0').onclick=()=>m.remove();
+  m.querySelector('#a1').onclick=()=>{m.remove();rateioLote(e)};
+  m.querySelector('#a2').onclick=()=>{m.remove();alocEnc(e)};
+  m.querySelector('#a3').onclick=()=>{m.remove();alocProd(e)};
+  m.querySelector('#a4').onclick=()=>{m.remove();alocCat(e)};
+}
+function alocEnc(e){
+  if(!D.enc.length)return say('Ainda não há encomendas. Crie primeiro a encomenda do cliente.');
+  escolha('Para que encomenda é este frete?',D.enc.map(x=>({v:x.id,t:x.cliente+' · '+(String(x.itens||'').split('\n')[0]||'').slice(0,30)})),id=>{
+    const en=D.enc.find(x=>x.id===id);
+    escolha('Quem paga o frete?',[{v:'eu',t:'Eu (o valor do cliente não muda)'},{v:'cli',t:'O cliente (soma ao total da encomenda)'}],q=>{
+      en.frete=(en.frete||0)+e.amount;(en.fretesIds=en.fretesIds||[]).push(e.id);
+      if(q==='cli'){en.total+=e.amount;en.freteCli=true}
+      e.rat=true;e.dest='Encomenda de '+en.cliente;save();render();say('Frete colocado na encomenda de '+en.cliente+'.');
+    },'Aplicar');
+  });
+}
+function alocProd(e){
+  const L=D.products;if(!L.length)return say('Ainda não há produtos.');
+  escolha('Para que produto é este frete?',L.map(p=>({v:p.id,t:p.name})),id=>{
+    const p=D.products.find(x=>x.id===id);
+    ask('Quantas unidades de '+p.name+' vieram neste lote?',n=>{
+      const u=Math.floor(n);if(u<1)return;
+      p.extra=Math.round(((p.extra||0)+e.amount/u)*100)/100;
+      e.rat=true;e.dest=p.name;save();render();say('Frete somado ao custo de '+p.name+': +'+mt(e.amount/u)+' por unidade.');
+    });
+  });
+}
+function alocCat(e){
+  escolha('Passar este valor para que categoria?',CATS.filter(c=>c!==FRETE).map(c=>({v:c,t:c})),c=>{e.cat=c;save();render()},'Aplicar');
+}
+function rateioLote(e){
+  const L=D.products.filter(p=>p.qty>0);
+  if(!L.length)return say('Cadastre primeiro os produtos que chegaram neste lote.');
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Juntar ao stock: ${mt(e.amount)}</b></p><p class="mut">Escreva quantas unidades de cada produto vieram neste lote. O frete é repartido pelo valor de compra e somado ao custo extra de cada unidade.</p>${L.map(p=>`<div class="mut">${esc(p.name)} (compra ${mt(p.cost)})</div><input class="ru" data-i="${p.id}" type="number" inputmode="numeric" value="${p.qty}">`).join('')}<div id="rv" class="tip" style="margin-top:8px">—</div><button class="p" id="rk">Aplicar</button><div style="margin-top:8px"><button style="width:100%" id="rx">Cancelar</button></div></div>`;
+  document.body.appendChild(m);
+  const calc=()=>{
+    const us=[...m.querySelectorAll('.ru')].map(i=>({p:D.products.find(x=>x.id===i.dataset.i),u:Math.max(0,Math.floor(+i.value||0))})).filter(z=>z.u>0);
+    const base=us.reduce((a,z)=>a+z.u*(z.p.cost||0),0),nu=us.reduce((a,z)=>a+z.u,0);
+    return us.map(z=>({...z,x:base>0?e.amount*(z.p.cost||0)/base:e.amount/nu}));
+  };
+  const pre=()=>{const c=calc();m.querySelector('#rv').innerHTML=c.length?c.map(z=>`${esc(z.p.name)}: +${mt(z.x)} por unidade`).join('<br>'):'Escreva pelo menos uma quantidade.'};
+  m.querySelectorAll('.ru').forEach(i=>i.oninput=pre);pre();
+  m.querySelector('#rx').onclick=()=>m.remove();
+  m.querySelector('#rk').onclick=()=>{
+    const c=calc();if(!c.length)return;
+    c.forEach(z=>{z.p.extra=Math.round(((z.p.extra||0)+z.x)*100)/100});
+    e.rat=true;e.dest='Juntado ao stock';m.remove();save();render();say('Frete repartido. Veja o custo extra de cada produto em Produtos → Editar.');
+  };
 }
 function dicas(r){
   if(!r.S.length&&!r.E.length)return['Registe vendas e despesas para receber recomendações.'];
@@ -929,8 +1025,9 @@ function despesas(){
   const r=resumo(),tot=r.cmv+r.ext;
   const it=[['Mercadoria vendida',r.cmv],...Object.entries(r.by)].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   return `<h2>Nova despesa</h2>
-  <select id="dc">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>
+  <select id="dc" onchange="$('#dpw').style.display=this.value===FRETE?'':'none'">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>
   <div class="two"><input id="da" type="number" inputmode="decimal" placeholder="Valor (${PC().moeda})"><input id="dn" placeholder="Nota (opcional)"></div>
+  <div id="dpw" style="display:none"><input id="dp" type="number" inputmode="decimal" placeholder="Já pago do frete (opcional)"></div>
   <button class="p" onclick="novaDesp()">Guardar despesa</button>
   <h2>Resumo</h2>
   ${perBar()}
@@ -938,15 +1035,17 @@ function despesas(){
   <p class="mut">Gasto total = mercadoria vendida + despesas. Lucro líquido = vendas − gasto total.</p>
   <h2>Onde está a ir o dinheiro</h2>
   ${it.map(([k,v])=>`<div class="bar"><div class="bt"><span>${esc(k)}</span><b>${mt(v)} · ${Math.round(v/tot*100)}%</b></div><div class="bg"><div style="width:${v/it[0][1]*100}%;background:${CCOL[k]||'#6b7394'}"></div></div></div>`).join('')||'<p class="mut">Sem gastos neste período.</p>'}
+  ${fretesHtml()}
   <h2>Recomendações (beta)</h2>
   ${dicas(r).map(x=>`<div class="tip">${x}</div>`).join('')}
   <h2>Despesas registadas</h2>
-  ${r.E.slice().reverse().slice(0,15).map(e=>`<div class="row"><div><b>${esc(e.cat)}</b><div class="mut">${new Date(e.date).toLocaleDateString(PC().loc)}${e.note?' · '+esc(e.note):''}</div></div><div class="qty"><b>${mt(e.amount)}</b><button onclick="apagDesp('${e.id}')">×</button></div></div>`).join('')||'<p class="mut">Nenhuma despesa neste período.</p>'}`;
+  ${r.E.filter(e=>e.cat!==FRETE).slice().reverse().slice(0,15).map(e=>`<div class="row"><div><b>${esc(e.cat)}</b><div class="mut">${new Date(e.date).toLocaleDateString(PC().loc)}${e.note?' · '+esc(e.note):''}</div></div><div class="qty"><b>${mt(e.amount)}</b>${e.cat===FRETE?(e.rat?'<span class="mut">'+esc(e.dest||'repartido')+' ✓</span>':`<button onclick="ratear('${e.id}')">Ratear</button>`):''}${e.cat==='Transporte'?`<button onclick="virarFrete('${e.id}')">É frete</button>`:''}<button onclick="apagDesp('${e.id}')">×</button></div></div>`).join('')||'<p class="mut">Nenhuma despesa neste período.</p>'}`;
 }
 function novaDesp(){
   const a=+$('#da').value;
   if(!(a>0))return alert('Escreva o valor da despesa.');
-  D.exps.push({id:uid(),date:new Date().toISOString(),cat:$('#dc').value,amount:a,note:$('#dn').value.trim()});
+  const cat=$('#dc').value,dp=+$('#dp').value||0,fr=cat===FRETE;
+  D.exps.push({id:uid(),date:new Date().toISOString(),cat,amount:a,note:$('#dn').value.trim(),...(fr?{pagos:dp>0?[{d:new Date().toISOString(),v:Math.min(dp,a)}]:[]}:{})});
   save();render();
 }
 function apagDesp(id){
