@@ -891,6 +891,30 @@ async function encBlob(e){
   return new Promise(r=>out.toBlob(r,'image/png'));
 }
 
+function apagarDados(){
+  const it=[['vendas','Vendas, fiado e pagamentos',1],['produtos','Produtos e stock',1],['despesas','Despesas e fretes',1],['enc','Encomendas',1],['clientes','Clientes e telefones',1],['loja','Dados da loja (nome, logótipo, contactos)',0]];
+  const lb=(c,t,k,id)=>`<label style="display:flex;gap:10px;align-items:center;padding:6px 0"><input type="checkbox" ${id?'id="'+id+'"':'class="ap" data-k="'+k+'"'} ${c?'checked':''} style="width:auto;margin:0"> ${t}</label>`;
+  const m=document.createElement('div');m.className='mb';
+  m.innerHTML=`<div class="md"><p><b>Apagar dados</b></p><p class="mut">Escolha o que apagar. Não se desfaz. Se quiser guardar uma cópia antes, use Guardar cópia.</p>${it.map(([k,t,c])=>lb(c,t,k)).join('')}${SS?lb(1,'Apagar também a cópia na nuvem','','apn'):''}<div class="mut" style="margin-top:8px">Para confirmar, escreva APAGAR:</div><input id="apc" autocomplete="off" placeholder="APAGAR"><button class="p" id="apk" style="background:#e5484d">Apagar agora</button><div style="margin-top:8px"><button style="width:100%" id="apx">Cancelar</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#apx').onclick=()=>m.remove();
+  m.querySelector('#apk').onclick=async()=>{
+    if(m.querySelector('#apc').value.trim().toUpperCase()!=='APAGAR')return say('Escreva APAGAR para confirmar.');
+    const k=[...m.querySelectorAll('.ap:checked')].map(i=>i.dataset.k);
+    if(!k.length)return say('Escolha o que apagar.');
+    if(k.includes('vendas')){D.sales=[];D.pays=[];D.seq=0}
+    if(k.includes('produtos')){D.products=[];cart=[]}
+    if(k.includes('despesas'))D.exps=[];
+    if(k.includes('enc'))D.enc=[];
+    if(k.includes('clientes'))D.phones={};
+    if(k.includes('loja'))D.shop=Object.assign({},norm({}).shop,{country:D.shop.country});
+    const nuvem=!!(SS&&m.querySelector('#apn')&&m.querySelector('#apn').checked);
+    m.remove();save();render();
+    if(nuvem){await backupAgora(true);say(pend()?'Dados apagados neste aparelho. A cópia na nuvem será actualizada quando houver internet.':'Dados apagados no aparelho e na nuvem.')}
+    else say('Dados apagados neste aparelho.'+(SS?' Atenção: a cópia na nuvem ainda tem os dados antigos.':''));
+  };
+}
+
 /* DESPESAS */
 const CATS=['Internet','Transporte','Frete de importação','Entregas','Renda','Energia e água','Salários','Embalagens','Outros'];
 const CCOL={'Mercadoria vendida':'#2f5bea','Internet':'#7c4dff','Transporte':'#f08a24','Frete de importação':'#0e9fb3','Entregas':'#e5484d','Renda':'#12a26a','Energia e água':'#d6a100','Salários':'#0e9fb3','Embalagens':'#c2410c','Outros':'#6b7394'};
@@ -1095,7 +1119,10 @@ function relatorio(){
   <h2>Cópia de segurança</h2>
   <p class="mut">Os dados ficam neste aparelho. Guarde uma cópia de vez em quando.</p>
   <div class="two"><button onclick="exp()">Guardar cópia</button><button onclick="$('#f').click()">Restaurar cópia</button></div>
-  <input id="f" type="file" accept=".json" hidden onchange="imp(this)">`;
+  <input id="f" type="file" accept=".json" hidden onchange="imp(this)">
+  <h2 style="border-color:#e5484d">Zona de perigo</h2>
+  <p class="mut">Apague os dados de teste para começar do zero.</p>
+  <button style="width:100%;color:#e5484d;border-color:#e5484d" onclick="apagarDados()">Apagar dados…</button>`;
 }
 function exp(){
   const a=document.createElement('a');
